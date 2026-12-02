@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>야바위 게임</title>
+<style>
+:root{--bg:#10241d;--felt:#1d4a3a;--ink:#f3ead2;--mute:#9fb8ab;--cup:#c23b2b;--cupd:#8e2619;--gold:#e9b949;--ball:#f7f3e6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1a15;--felt:#173b2f}}
+:root[data-theme="dark"]{--bg:#0b1a15;--felt:#173b2f}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Jua","Noto Sans KR",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px}
+h1{margin:0;font-size:2rem;letter-spacing:.02em}
+.stats{display:flex;gap:28px;color:var(--mute);font-size:1rem}
+.stats b{color:var(--gold);font-size:1.3rem;margin-left:6px}
+.table{position:relative;width:100%;max-width:420px;height:220px;background:var(--felt);border-radius:18px;border:3px solid #0a1712;box-shadow:inset 0 0 40px rgba(0,0,0,.35)}
+.cup{position:absolute;left:3%;bottom:28px;width:28%;height:150px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cup:focus-visible{outline:3px solid var(--gold);outline-offset:4px;border-radius:12px}
+.ball{position:absolute;left:50%;bottom:0;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--ball) 45%,#cfc7ad);box-shadow:0 3px 4px rgba(0,0,0,.4);opacity:0}
+.cup.has .ball{opacity:1}
+.body{position:absolute;inset:0;background:linear-gradient(90deg,var(--cupd),var(--cup) 40%,var(--cup) 60%,var(--cupd));clip-path:polygon(18% 0,82% 0,100% 100%,0 100%);transition:transform .35s ease;border-bottom:8px solid var(--gold)}
+.body::after{content:"";position:absolute;left:22%;right:22%;top:14px;height:10px;background:var(--gold);opacity:.8;border-radius:5px}
+.cup.up .body{transform:translateY(-70px)}
+.cup.wrong .body{filter:saturate(.5) brightness(.8)}
+[hidden]{display:none!important}
+button.go.sub{background:transparent;color:var(--ink);border:2px solid var(--gold)}
+.msg{min-height:1.6em;font-size:1.2rem;text-align:center}
+button.go{font:inherit;font-size:1.2rem;background:var(--gold);color:#241a05;border:0;border-radius:999px;padding:12px 32px;cursor:pointer}
+button.go:disabled{opacity:.4;cursor:default}
+button.go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.cup,.body{transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<h1>야바위 게임</h1>
+<div class="table" id="table">
+  <div class="cup" tabindex="0" role="button" aria-label="컵 1"><div class="ball"></div><div class="body"></div></div>
+  <div class="cup" tabindex="0" role="button" aria-label="컵 2"><div class="ball"></div><div class="body"></div></div>
+  <div class="cup" tabindex="0" role="button" aria-label="컵 3"><div class="ball"></div><div class="body"></div></div>
+</div>
+<div class="msg" id="msg">시작 버튼을 눌러 공 위치를 기억하세요.</div>
+<button class="go" id="go">시작</button>
+<button class="go sub" id="rev" hidden>정답 보기</button>
+<script>
+const cups=[...document.querySelectorAll('.cup')];
+const msg=document.getElementById('msg'),go=document.getElementById('go');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let pos=[0,1,2],ballCup=0,canPick=false;
+const tf=(s,y=0)=>`translate(${s*121.43}%,${y}px)`;
+function place(){cups.forEach((c,i)=>{c.style.transform=tf(pos[i])})}
+function slide(c,from,to,y){c.animate([{transform:tf(from)},{transform:tf((from+to)/2,y)},{transform:tf(to)}],{duration:speedNow,easing:'ease-in-out'})}
+let speedNow=800;
+function reset(){cups.forEach(c=>c.classList.remove('up','has','wrong'))}
+async function start(){
+  go.disabled=true;canPick=false;rev.hidden=true;reset();pos=[0,1,2];place();
+  ballCup=Math.floor(Math.random()*3);
+  cups[ballCup].classList.add('has','up');
+  msg.textContent='공 위치를 잘 보세요!';
+  await sleep(1200);
+  cups[ballCup].classList.remove('up');
+  await sleep(500);
+  cups[ballCup].classList.remove('has');
+  const speed=170,n=20;speedNow=speed;
+  document.documentElement.style.setProperty('--t',speed+'ms');
+  msg.textContent='섞는 중...';
+  for(let k=0;k<n;k++){
+    const a=Math.floor(Math.random()*3);let b=(a+1+Math.floor(Math.random()*2))%3;
+    const pa=pos[a],pb=pos[b];
+    [pos[a],pos[b]]=[pb,pa];place();
+    slide(cups[a],pa,pb,-28);slide(cups[b],pb,pa,18);
+    await sleep(speed);
+  }
+  msg.textContent='공이 들어 있는 컵을 고르세요!';
+  canPick=true;
+}
+const rev=document.getElementById('rev');
+async function pick(i){
+  if(!canPick)return;
+  if(i===ballCup){
+    canPick=false;
+    cups[ballCup].classList.add('has','up');
+    msg.textContent='정답!';
+    rev.hidden=true;go.textContent='한 판 더';go.disabled=false;
+  }else{
+    cups[i].classList.add('up','wrong');
+    msg.textContent='아쉬워요! 다시 고르거나 정답 보기를 누르세요.';
+    rev.hidden=false;go.textContent='새 판';go.disabled=false;
+  }
+}
+rev.addEventListener('click',()=>{
+  canPick=false;
+  cups.forEach(c=>c.classList.add('up'));
+  cups[ballCup].classList.add('has');
+  msg.textContent='공은 이 컵 안에 있었어요.';
+  rev.hidden=true;go.textContent='한 판 더';go.disabled=false;
+});
+cups.forEach((c,i)=>{
+  c.addEventListener('click',()=>pick(i));
+  c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(i)}});
+});
+go.addEventListener('click',start);
+place();
+</script>
+</body>
+</html>
